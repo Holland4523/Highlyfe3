@@ -1,0 +1,16 @@
+{
+  "name": "highlyfe-video-studio",
+  "version": "1.0.0",
+  "description": "AI video MVP — product photo to Sora with yt-dlp reference video analysis",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "multer": "^2.0.2",
+    "nanoid": "^3.3.7"
+  }
+}

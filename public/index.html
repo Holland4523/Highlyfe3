@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Highlyfe Video Studio</title>
+  <style>
+    :root {
+      --bg:        #0d0d0d;
+      --surface:   #181818;
+      --surface2:  #222;
+      --border:    #2e2e2e;
+      --accent:    #e63946;
+      --accent2:   #7c3aed;
+      --text:      #f0f0f0;
+      --muted:     #777;
+      --green:     #22c55e;
+      --radius:    10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', Arial, sans-serif; min-height: 100vh; }
+
+    /* ── Layout ── */
+    .app   { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .logo  { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+    .logo-sub { font-size: 0.82rem; color: var(--muted); }
+
+    /* ── Status bar ── */
+    #statusBar { display: none; align-items: center; gap: 10px; padding: 11px 14px; border-radius: var(--radius); font-size: 0.84rem; margin-bottom: 18px; border-left: 3px solid transparent; }
+    #statusBar.info    { display: flex; border-left-color: #3b82f6; background: #0f1f3d; }
+    #statusBar.success { display: flex; border-left-color: var(--green); background: #0a2318; }
+    #statusBar.error   { display: flex; border-left-color: var(--accent); background: #2a0d10; color: #f87171; }
+    .spinner { width: 15px; height: 15px; border: 2px solid #555; border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Two-column studio ── */
+    .studio { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 720px) { .studio { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .panel-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 14px; }
+
+    /* ── Upload zones ── */
+    .upload-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 560px) { .upload-row { grid-template-columns: 1fr; } }
+
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 18px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+      min-height: 110px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: rgba(230,57,70,.06); }
+    .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-icon  { font-size: 1.8rem; margin-bottom: 6px; pointer-events: none; }
+    .upload-label { font-size: 0.85rem; font-weight: 600; pointer-events: none; }
+    .upload-hint  { font-size: 0.7rem; color: var(--muted); margin-top: 3px; pointer-events: none; }
+    .badge { display: inline-block; font-size: 0.6rem; padding: 2px 6px; border-radius: 3px; margin-left: 5px; vertical-align: middle; }
+    .badge-opt { background: #333; color: #aaa; }
+
+    /* preview thumbnails */
+    .preview-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .thumb-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .thumb { position: relative; width: 64px; height: 64px; border-radius: 5px; overflow: hidden; background: #222; display: flex; align-items: center; justify-content: center; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb .rm { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.8); border: none; color: #fff; width: 16px; height: 16px; border-radius: 50%; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .thumb-name { font-size: 0.6rem; color: var(--muted); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ── Reference video section ── */
+    .ref-section { margin-top: 16px; }
+    .ref-tabs { display: flex; gap: 0; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .ref-tab { flex: 1; padding: 8px; font-size: 0.8rem; font-weight: 600; border: none; cursor: pointer; background: var(--surface2); color: var(--muted); transition: background .15s, color .15s; }
+    .ref-tab.active { background: var(--accent2); color: #fff; }
+
+    .ref-pane { display: none; }
+    .ref-pane.active { display: block; }
+
+    /* URL input */
+    .url-input-wrap { display: flex; gap: 8px; }
+    .url-input-wrap input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); padding: 10px 12px; font-size: 0.88rem; font-family: inherit; }
+    .url-input-wrap input:focus { outline: none; border-color: var(--accent2); }
+    .url-input-wrap input::placeholder { color: var(--muted); }
+    .btn-add-url { padding: 10px 14px; background: var(--accent2); border: none; border-radius: var(--radius); color: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn-add-url:hover { opacity: .85; }
+    .url-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .url-item { display: flex; align-items: center; gap: 8px; background: var(--surface2); border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; color: var(--muted); }
+    .url-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .url-item .rm-url { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; padding: 0 2px; }
+    .url-hint { font-size: 0.72rem; color: var(--muted); margin-top: 8px; }
+
+    /* ── Fields ── */
+    .field { margin-bottom: 0; }
+    .field label { display: block; font-size: 0.68rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .field input[type="text"],
+    .field textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); padding: 10px 12px; font-size: 0.88rem; font-family: inherit; transition: border-color .2s; resize: vertical; }
+    .field input[type="text"]:focus,
+    .field textarea:focus { outline: none; border-color: var(--accent2); }
+    .field textarea { min-height: 100px; line-height: 1.55; }
+
+    /* ── Buttons ── */
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border: none; border-radius: var(--radius); cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: opacity .2s, transform .1s; font-family: inherit; }
+    .btn:hover   { opacity: .85; }
+    .btn:active  { transform: scale(.98); }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+    .btn-primary  { background: var(--accent);  color: #fff; }
+    .btn-analyze  { background: var(--accent2); color: #fff; width: 100%; justify-content: center; margin-top: 16px; }
+    .btn-generate { background: var(--accent);  color: #fff; padding: 13px 28px; font-size: 0.95rem; }
+
+    /* ── Right panel (script + prompt) ── */
+    .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+    /* ── Contact sheets ── */
+    .sheets-section { margin-top: 18px; }
+    .sheets-section h4 { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--green); margin-bottom: 10px; }
+    .sheet-item { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 10px; }
+    .sheet-label { padding: 5px 10px; font-size: 0.72rem; color: var(--muted); background: var(--surface2); }
+    .sheet-item img { width: 100%; display: block; }
+
+    /* ── Generate row ── */
+    .gen-section { margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .gen-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .gen-hint { font-size: 0.8rem; color: var(--muted); }
+    #genResult { margin-top: 14px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">Highlyfe Video Studio</div>
+    <div class="logo-sub">Product Photo → Sora Video</div>
+  </header>
+
+  <div id="statusBar"></div>
+
+  <div class="studio">
+
+    <!-- ── LEFT: Inputs ──────────────────────────────────────────────── -->
+    <div class="panel">
+      <div class="panel-title">Inputs</div>
+
+      <!-- Product photo + product name -->
+      <div class="upload-row">
+        <div>
+          <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px;">Product Photo</div>
+          <div class="upload-zone" id="photoZone">
+            <input type="file" id="productPhotoInput" accept="image/*" />
+            <div class="upload-icon">📸</div>
+            <div class="upload-label">Product Photo</div>
+            <div class="upload-hint">JPG · PNG · WebP</div>
+          </div>
+          <div class="preview-row" id="photoPreview"></div>
+        </div>
+
+        <div class="field" style="display:flex;flex-direction:column;justify-content:flex-end;">
+          <label for="productName">Product Name</label>
+          <input type="text" id="productName" placeholder="e.g. Nike Air Max 97" />
+        </div>
+      </div>
+
+      <!-- ── Reference videos ── -->
+      <div class="ref-section">
+        <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px;">
+          Reference Video(s) <span class="badge badge-opt">Optional</span>
+        </div>
+
+        <div class="ref-tabs">
+          <button class="ref-tab active" data-tab="url">Paste URL</button>
+          <button class="ref-tab" data-tab="upload">Upload File</button>
+        </div>
+
+        <!-- URL tab -->
+        <div class="ref-pane active" id="pane-url">
+          <div class="url-input-wrap">
+            <input type="text" id="videoUrlInput" placeholder="TikTok · Reels · Shorts · YouTube URL" />
+            <button class="btn-add-url" id="addUrlBtn">+ Add</button>
+          </div>
+          <div class="url-hint">Supports TikTok, Instagram Reels, YouTube Shorts, YouTube — up to 4 links</div>
+          <div class="url-list" id="urlList"></div>
+        </div>
+
+        <!-- Upload tab -->
+        <div class="ref-pane" id="pane-upload">
+          <div class="upload-zone" id="videoZone">
+            <input type="file" id="videoFileInput" accept="video/mp4,video/quicktime,video/x-m4v,video/webm,.mp4,.mov,.m4v,.webm" multiple />
+            <div class="upload-icon">🎬</div>
+            <div class="upload-label">Upload Video(s)</div>
+            <div class="upload-hint">MP4 · MOV · M4V · WebM · up to 4</div>
+          </div>
+          <div class="preview-row" id="videoPreview"></div>
+        </div>
+      </div>
+
+      <!-- Analyze button -->
+      <button class="btn btn-analyze" id="analyzeBtn" disabled>
+        🔍 Analyze reference and make my own version
+      </button>
+
+      <!-- Contact sheets appear here after analysis -->
+      <div class="sheets-section" id="sheetsSection" style="display:none;">
+        <h4>✓ Video Frames Confirmed</h4>
+        <div id="sheetsList"></div>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: Script + Prompt ────────────────────────────────────── -->
+    <div class="right-col">
+
+      <div class="panel">
+        <div class="panel-title">Fidelity Notes / Script / Voiceover</div>
+        <div class="field">
+          <textarea
+            id="fidelityNotes"
+            name="fidelityNotes"
+            placeholder="Script, voiceover, fidelity notes… auto-filled after video analysis."
+            rows="7"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Sora / Video Prompt</div>
+        <div class="field">
+          <textarea
+            id="prompt"
+            name="prompt"
+            placeholder="Sora/video generation prompt… auto-filled after video analysis."
+            rows="7"
+          ></textarea>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Generate ────────────────────────────────────────────────────── -->
+  <div class="gen-section">
+    <div class="panel-title" style="margin-bottom:14px;">Generate Video</div>
+    <div class="gen-row">
+      <button class="btn btn-generate" id="generateBtn">🎬 Generate Sora Video</button>
+      <div class="gen-hint">Uses your product photo + prompt above.</div>
+    </div>
+    <div id="genResult"></div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════════════════
+let productPhotoFile = null;
+let videoUrls        = [];   // for URL tab
+let videoFiles       = [];   // for upload tab
+const MAX_REFS       = 4;
+let activeTab        = 'url';
+
+// ═══════════════════════════════════════════════════════════════════
+//  Status bar
+// ═══════════════════════════════════════════════════════════════════
+function showStatus(msg, type = 'info', loading = false) {
+  const bar = document.getElementById('statusBar');
+  bar.className = type;
+  bar.innerHTML = (loading ? '<div class="spinner"></div>' : '') + `<span>${msg}</span>`;
+}
+function hideStatus() {
+  const bar = document.getElementById('statusBar');
+  bar.className = '';
+  bar.innerHTML = '';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════════════════
+document.querySelectorAll('.ref-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ref-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.ref-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    document.getElementById(`pane-${activeTab}`).classList.add('active');
+    updateAnalyzeBtn();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  Product photo
+// ═══════════════════════════════════════════════════════════════════
+document.getElementById('productPhotoInput').addEventListener('change', function () {
+  if (!this.files[0]) return;
+  productPhotoFile = this.files[0];
+  const area = document.getElementById('photoPreview');
+  area.innerHTML = '';
+  const reader = new FileReader();
+  reader.onload = e => {
+    area.innerHTML = `<div class="thumb-wrap"><div class="thumb"><img src="${e.target.result}" /></div></div>`;
+  };
+  reader.readAsDataURL(productPhotoFile);
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  URL tab
+// ═══════════════════════════════════════════════════════════════════
+function renderUrlList() {
+  const list = document.getElementById('urlList');
+  list.innerHTML = '';
+  videoUrls.forEach((url, i) => {
+    const item = document.createElement('div');
+    item.className = 'url-item';
+    item.innerHTML = `<span title="${url}">${url}</span><button class="rm-url" data-i="${i}">✕</button>`;
+    list.appendChild(item);
+  });
+  list.querySelectorAll('.rm-url').forEach(btn => {
+    btn.addEventListener('click', () => {
+      videoUrls.splice(parseInt(btn.dataset.i), 1);
+      renderUrlList();
+      updateAnalyzeBtn();
+    });
+  });
+  updateAnalyzeBtn();
+}
+
+document.getElementById('addUrlBtn').addEventListener('click', addUrl);
+document.getElementById('videoUrlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addUrl();
+});
+
+function addUrl() {
+  const input = document.getElementById('videoUrlInput');
+  const val = input.value.trim();
+  if (!val.startsWith('http')) return;
+  if (videoUrls.length >= MAX_REFS) {
+    showStatus(`Maximum ${MAX_REFS} reference videos allowed.`, 'error');
+    return;
+  }
+  if (!videoUrls.includes(val)) {
+    videoUrls.push(val);
+    renderUrlList();
+  }
+  input.value = '';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Upload tab
+// ═══════════════════════════════════════════════════════════════════
+document.getElementById('videoFileInput').addEventListener('change', function () {
+  const incoming = Array.from(this.files);
+  const combined = [...videoFiles, ...incoming].slice(0, MAX_REFS);
+  videoFiles = combined;
+  renderFilePreview();
+  this.value = '';
+});
+
+function renderFilePreview() {
+  const area = document.getElementById('videoPreview');
+  area.innerHTML = '';
+  videoFiles.forEach((file, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'thumb-wrap';
+    wrap.innerHTML = `
+      <div class="thumb" style="font-size:1.4rem;">
+        🎬<button class="rm" data-i="${i}">✕</button>
+      </div>
+      <div class="thumb-name">${file.name}</div>`;
+    area.appendChild(wrap);
+  });
+  area.querySelectorAll('.rm').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      videoFiles.splice(parseInt(btn.dataset.i), 1);
+      renderFilePreview();
+      updateAnalyzeBtn();
+    });
+  });
+  updateAnalyzeBtn();
+}
+
+// drag/drop for both zones
+['photoZone', 'videoZone'].forEach(id => {
+  const zone = document.getElementById(id);
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  Analyze button gating
+// ═══════════════════════════════════════════════════════════════════
+function updateAnalyzeBtn() {
+  const hasUrl    = activeTab === 'url'    && videoUrls.length > 0;
+  const hasUpload = activeTab === 'upload' && videoFiles.length > 0;
+  document.getElementById('analyzeBtn').disabled = !(hasUrl || hasUpload);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Autofill helpers
+// ═══════════════════════════════════════════════════════════════════
+function fillFidelityNotes(text) {
+  const selectors = [
+    '#labelFidelityNotes', '#fidelityNotes',
+    'textarea[name="labelFidelityNotes"]', 'textarea[name="fidelityNotes"]',
+    'textarea[placeholder*="fidelity" i]', 'textarea[placeholder*="label" i]',
+    'textarea[placeholder*="script" i]',   'textarea[placeholder*="voice" i]',
+  ];
+  for (const s of selectors) {
+    const el = document.querySelector(s);
+    if (el) { el.value = text; el.dispatchEvent(new Event('input')); return; }
+  }
+}
+
+function fillPrompt(text) {
+  const selectors = [
+    '#prompt', '#videoPrompt', '#soraPrompt',
+    'textarea[name="prompt"]', 'textarea[name="videoPrompt"]',
+    'textarea[placeholder*="prompt" i]', 'textarea[placeholder*="sora" i]',
+  ];
+  for (const s of selectors) {
+    const el = document.querySelector(s);
+    if (el) { el.value = text; el.dispatchEvent(new Event('input')); return; }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Contact sheet rendering
+// ═══════════════════════════════════════════════════════════════════
+function renderContactSheets(urls, label) {
+  const section = document.getElementById('sheetsSection');
+  const list    = document.getElementById('sheetsList');
+  urls.forEach((url, i) => {
+    const item = document.createElement('div');
+    item.className = 'sheet-item';
+    const lbl = urls.length > 1 ? `${label} ${i + 1}` : label;
+    item.innerHTML = `<div class="sheet-label">${lbl}</div><img src="${url}?t=${Date.now()}" alt="contact sheet" loading="lazy" />`;
+    list.appendChild(item);
+  });
+  section.style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Analyze
+// ═══════════════════════════════════════════════════════════════════
+document.getElementById('analyzeBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  document.getElementById('sheetsList').innerHTML = '';
+  document.getElementById('sheetsSection').style.display = 'none';
+
+  const productName = document.getElementById('productName').value.trim();
+
+  try {
+    let data;
+
+    if (activeTab === 'url') {
+      // ── URL mode: one request per URL, combine results ──────────────
+      showStatus(`Downloading & analyzing ${videoUrls.length} video(s) via yt-dlp…`, 'info', true);
+
+      const allSheets = [];
+      let combinedFidelity = '';
+      let combinedPrompt   = '';
+      let totalFrames      = 0;
+
+      for (let i = 0; i < videoUrls.length; i++) {
+        const url = videoUrls[i];
+        showStatus(`Downloading video ${i + 1}/${videoUrls.length}…`, 'info', true);
+
+        const res  = await fetch('/api/free-watch/url-analyze', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ url, productName, maxSeconds: 20, frames: 8 }),
+        });
+        const r = await res.json();
+        if (!res.ok) throw new Error(r.error || `Video ${i + 1} failed`);
+
+        allSheets.push(r.combined.actual_video_evidence.contact_sheet_urls[0]);
+        totalFrames += r.combined.actual_video_evidence.total_frames_extracted;
+
+        if (i === 0) {
+          combinedFidelity = r.combined.generated.fidelity_notes;
+          combinedPrompt   = r.combined.generated.sora_prompt;
+        } else {
+          combinedFidelity += `\n\nRef ${i + 1}: ${r.combined.generated.fidelity_notes}`;
+        }
+
+        renderContactSheets(
+          [r.combined.actual_video_evidence.contact_sheet_urls[0]],
+          `Reference ${i + 1}`
+        );
+      }
+
+      fillFidelityNotes(combinedFidelity);
+      fillPrompt(combinedPrompt);
+      showStatus(`✓ Analyzed ${totalFrames} frames across ${videoUrls.length} video(s). Script and prompt filled.`, 'success');
+
+    } else {
+      // ── Upload mode ─────────────────────────────────────────────────
+      if (videoFiles.length === 1) {
+        showStatus('Extracting frames from uploaded video…', 'info', true);
+        const fd = new FormData();
+        fd.append('video', videoFiles[0]);
+        fd.append('productName', productName);
+        fd.append('maxSeconds', '20');
+        fd.append('frames', '8');
+
+        const res  = await fetch('/api/free-watch/upload-analyze', { method: 'POST', body: fd });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Analysis failed');
+
+        fillFidelityNotes(data.combined.generated.fidelity_notes);
+        fillPrompt(data.combined.generated.sora_prompt);
+        renderContactSheets(data.combined.actual_video_evidence.contact_sheet_urls, videoFiles[0].name);
+        showStatus(`✓ Analyzed ${data.combined.actual_video_evidence.total_frames_extracted} frames. Script and prompt filled.`, 'success');
+
+      } else {
+        showStatus(`Extracting frames from ${videoFiles.length} uploaded video(s)…`, 'info', true);
+        const fd = new FormData();
+        videoFiles.forEach(f => fd.append('videos', f));
+        fd.append('productName', productName);
+        fd.append('maxSeconds', '20');
+        fd.append('frames', '8');
+
+        const res  = await fetch('/api/free-watch/upload-batch', { method: 'POST', body: fd });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Batch analysis failed');
+
+        fillFidelityNotes(data.combined.generated.fidelity_notes);
+        fillPrompt(data.combined.generated.sora_prompt);
+        renderContactSheets(data.combined.actual_video_evidence.contact_sheet_urls, 'Reference Video');
+        showStatus(`✓ Analyzed ${data.combined.actual_video_evidence.total_frames_extracted} frames. Script and prompt filled.`, 'success');
+      }
+    }
+
+  } catch (err) {
+    showStatus(`Error: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = !(
+      (activeTab === 'url' && videoUrls.length > 0) ||
+      (activeTab === 'upload' && videoFiles.length > 0)
+    );
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  Generate (connect your Sora API in server.js /api/generate)
+// ═══════════════════════════════════════════════════════════════════
+document.getElementById('generateBtn').addEventListener('click', async () => {
+  if (!productPhotoFile) {
+    showStatus('Please upload a product photo first.', 'error'); return;
+  }
+  const prompt = document.getElementById('prompt').value.trim();
+  if (!prompt) {
+    showStatus('Add a prompt (or analyze a reference video to auto-fill one).', 'error'); return;
+  }
+
+  showStatus('Sending to video generation…', 'info', true);
+
+  const fd = new FormData();
+  fd.append('productPhoto',  productPhotoFile);
+  fd.append('prompt',        prompt);
+  fd.append('fidelityNotes', document.getElementById('fidelityNotes').value);
+  fd.append('productName',   document.getElementById('productName').value);
+
+  try {
+    const res  = await fetch('/api/generate', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Generation failed');
+
+    document.getElementById('genResult').innerHTML = `
+      <div class="status-bar" style="margin-top:0;background:#0a2318;border:1px solid var(--green);border-radius:var(--radius);padding:10px 14px;font-size:.84rem;color:var(--green);">
+        ✓ ${data.message || 'Generation started!'}
+      </div>
+      ${data.videoUrl ? `<video src="${data.videoUrl}" controls style="width:100%;margin-top:12px;border-radius:8px;"></video>` : ''}
+    `;
+    hideStatus();
+  } catch (err) {
+    showStatus(`Generation error: ${err.message}`, 'error');
+  }
+});
+</script>
+</body>
+</html>
